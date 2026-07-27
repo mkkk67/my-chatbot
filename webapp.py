@@ -3,7 +3,7 @@ from groq import Groq
 
 st.title("My AI Chatbot")
 
-client = Groq(api_key=st.secrets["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"])
+client = Groq(api_key=st.secrets["GROQ_API_KEY"])
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
