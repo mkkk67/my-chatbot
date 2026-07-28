@@ -1,30 +1,69 @@
 import streamlit as st
 from groq import Groq
 
-st.title("My AI Chatbot")
+st.set_page_config(page_title="My AI Chatbot", page_icon="🤖", layout="wide")
 
 client = Groq(api_key=st.secrets["GROQ_API_KEY"])
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
+with st.sidebar:
+    st.title("🤖 My Chatbot")
+    if st.button("➕ New Chat"):
+        st.session_state.messages = []
+        st.session_state.setup_done = False
+        st.rerun()
+    st.markdown("---")
+    st.caption("Tip: type 'image: your idea' to generate a picture")
 
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.write(msg["content"])
+if "setup_done" not in st.session_state:
+    st.session_state.setup_done = False
 
-user_input = st.chat_input("Type your message...")
+if not st.session_state.setup_done:
+    st.title("Welcome! Let's get started")
+    name = st.text_input("What's your name?")
+    user_type = st.radio("Are you a...", ["Student", "Business", "Just curious"])
 
-if user_input:
-    st.session_state.messages.append({"role": "user", "content": user_input})
-    with st.chat_message("user"):
-        st.write(user_input)
+    if st.button("Start Chatting"):
+        if name:
+            st.session_state.user_name = name
+            st.session_state.user_type = user_type
+            st.session_state.setup_done = True
+            st.session_state.messages = [
+                {"role": "system", "content": f"You are a helpful assistant talking to {name}, who is a {user_type}. When asked to write code or websites, respond with complete, working code in properly formatted code blocks."}
+            ]
+            st.rerun()
+        else:
+            st.warning("Please enter your name first.")
 
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=st.session_state.messages
-    )
-    reply = response.choices[0].message.content
+else:
+    st.title(f"Hey {st.session_state.user_name} 👋")
 
-    st.session_state.messages.append({"role": "assistant", "content": reply})
-    with st.chat_message("assistant"):
-        st.write(reply)
+    for msg in st.session_state.messages:
+        if msg["role"] != "system":
+            with st.chat_message(msg["role"]):
+                if msg.get("type") == "image":
+                    st.image(msg["content"])
+                else:
+                    st.write(msg["content"])
+
+    user_input = st.chat_input("Type your message... (or 'image: your idea')")
+
+    if user_input:
+        st.session_state.messages.append({"role": "user", "content": user_input, "type": "text"})
+        with st.chat_message("user"):
+            st.write(user_input)
+
+        if user_input.lower().startswith("image:"):
+            prompt = user_input.split(":", 1)[1].strip()
+            image_url = f"https://image.pollinations.ai/prompt/{prompt.replace(' ', '%20')}"
+            st.session_state.messages.append({"role": "assistant", "content": image_url, "type": "image"})
+            with st.chat_message("assistant"):
+                st.image(image_url)
+        else:
+            response = client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[{"role": m["role"], "content": m["content"]} for m in st.session_state.messages if m.get("type") != "image"]
+            )
+            reply = response.choices[0].message.content
+            st.session_state.messages.append({"role": "assistant", "content": reply, "type": "text"})
+            with st.chat_message("assistant"):
+                st.write(reply)
